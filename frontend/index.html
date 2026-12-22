@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Penjadwalan Bimbingan TA — Cloud-Native Advisory Hub</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <p class="eyebrow">Telkom University &middot; Cloud Computing &amp; Containerization</p>
+        <h1>Penjadwalan Bimbingan Tugas Akhir</h1>
+        <p class="subtitle">Arsitektur Multi-Container: Nginx Round Robin, Flask SQLite WAL &amp; Grafana k6</p>
+      </div>
+      <div class="lb-card" aria-label="Status Load Balancer">
+        <div class="lb-metrics">
+          <div>
+            <span class="lb-label">X-Handled-By (Container ID)</span>
+            <strong id="lb-container-id" class="mono">Memuat...</strong>
+          </div>
+          <div>
+            <span class="lb-label">Upstream</span>
+            <strong id="lb-upstream-addr" class="mono">-</strong>
+          </div>
+          <div>
+            <span class="lb-label">Versi App</span>
+            <span id="app-version-badge" class="badge badge-version">v1.0.0</span>
+          </div>
+        </div>
+        <div class="lb-actions">
+          <button type="button" id="btn-test-rr" class="btn btn-sm btn-primary">Uji Round Robin (6x)</button>
+          <button type="button" id="btn-refresh-all" class="btn btn-sm btn-ghost">Refresh Data</button>
+        </div>
+        <div id="rr-chips" class="rr-chips" aria-live="polite"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Summary Row -->
+    <section class="stats-grid" aria-label="Ringkasan Statistik">
+      <article class="stat-card">
+        <span class="stat-label">Dosen Pembimbing</span>
+        <strong id="stat-advisors">0</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Slot Tersedia</span>
+        <strong id="stat-available" class="text-ok">0</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Pengajuan Pending</span>
+        <strong id="stat-pending" class="text-warn">0</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Revisi Diminta</span>
+        <strong id="stat-revision" class="text-danger">0</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Approved / Selesai</span>
+        <strong id="stat-done" class="text-info">0</strong>
+      </article>
+    </section>
+
+    <!-- Live Status Toast / Banner -->
+    <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Role Switcher Tabs -->
+    <nav class="role-tabs" aria-label="Pilih Portal Pengguna">
+      <button type="button" id="tab-student" class="tab-btn active" aria-pressed="true">Portal Mahasiswa</button>
+      <button type="button" id="tab-advisor" class="tab-btn" aria-pressed="false">Portal Dosen Pembimbing</button>
+    </nav>
+
+    <!-- Student Portal -->
+    <section id="panel-student" class="portal-panel" aria-labelledby="tab-student">
+      <div class="two-col">
+        <div class="card">
+          <h2 id="booking-heading">Ajukan Jadwal Bimbingan</h2>
+          <p class="card-desc">Pilih slot dosen yang masih <strong>Available</strong>. Sistem menolak pemesanan ganda secara atomik (HTTP 409).</p>
+          <form id="form-booking" action="/api/appointments" method="POST" aria-labelledby="booking-heading" novalidate>
+            <div class="field">
+              <label for="book-slot">Slot Dosen Pembimbing <span aria-hidden="true">*</span></label>
+              <select id="book-slot" name="slot_id" required></select>
+              <span class="hint">Hanya slot berstatus Available yang dapat dipilih.</span>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="book-name">Nama Mahasiswa <span aria-hidden="true">*</span></label>
+                <input type="text" id="book-name" name="student_name" maxlength="120" required autocomplete="name" placeholder="Contoh: Raka Pratama">
+              </div>
+              <div class="field">
+                <label for="book-nim">NIM <span aria-hidden="true">*</span></label>
+                <input type="text" id="book-nim" name="student_nim" inputmode="numeric" pattern="\d{6,15}" required autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="101012300xxx">
+              </div>
+            </div>
+            <div class="field">
+              <label for="book-title">Judul Tugas Akhir <span aria-hidden="true">*</span></label>
+              <input type="text" id="book-title" name="thesis_title" minlength="5" maxlength="250" required placeholder="Minimal 5 karakter">
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="book-chapter">Fokus Bab <span aria-hidden="true">*</span></label>
+                <select id="book-chapter" name="chapter" required>
+                  <option value="Bab 1">Bab 1 — Pendahuluan</option>
+                  <option value="Bab 2">Bab 2 — Tinjauan Pustaka</option>
+                  <option value="Bab 3" selected>Bab 3 — Metodologi</option>
+                  <option value="Bab 4">Bab 4 — Implementasi &amp; Uji</option>
+                  <option value="Bab 5">Bab 5 — Kesimpulan</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="book-url">Tautan Draf TA <span aria-hidden="true">*</span></label>
+                <input type="url" id="book-url" name="draft_url" required autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="https://docs.google.com/...">
+              </div>
+            </div>
+            <div class="field">
+              <label for="book-notes">Catatan untuk Dosen (Opsional)</label>
+              <textarea id="book-notes" name="student_notes" rows="2" maxlength="500" placeholder="Poin yang ingin didiskusikan"></textarea>
+            </div>
+            <button type="submit" id="btn-submit-booking" class="btn btn-primary btn-block">Ajukan Jadwal Bimbingan</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Daftar Slot Jadwal Dosen</h2>
+          <p class="card-desc">Relasi 1-to-1 antara <code>advisor_slots</code> dan <code>appointments</code>.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Dosen</th>
+                  <th>Jadwal</th>
+                  <th>Mode</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="student-slots-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt-20">
+        <div class="card-head-inline">
+          <div>
+            <h2>Daftar Pengajuan Bimbingan</h2>
+            <p class="card-desc">Alur status: <code>Pending</code> &rarr; <code>Approved</code> / <code>Revision Requested</code> &rarr; <code>Completed</code>.</p>
+          </div>
+          <search>
+            <form id="form-search" action="/api/appointments" method="GET" class="search-inline">
+              <label for="search-q" class="visually-hidden">Cari pengajuan</label>
+              <input type="search" id="search-q" name="q" placeholder="Cari nama, NIM, atau judul..." autocorrect="off" autocapitalize="none" spellcheck="false">
+              <label for="filter-status" class="visually-hidden">Filter status</label>
+              <select id="filter-status" name="status">
+                <option value="">Semua Status</option>
+                <option value="Pending">Pending</option>
+                <option value="Approved">Approved</option>
+                <option value="Revision Requested">Revision Requested</option>
+                <option value="Completed">Completed</option>
+              </select>
+              <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+            </form>
+          </search>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Mahasiswa</th>
+                <th>Judul TA &amp; Bab</th>
+                <th>Jadwal &amp; Dosen</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="student-appts-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Advisor Portal -->
+    <section id="panel-advisor" class="portal-panel" aria-labelledby="tab-advisor" hidden>
+      <div class="two-col">
+        <div class="card">
+          <h2 id="slot-heading">Tambah Slot Bimbingan Dosen</h2>
+          <p class="card-desc">Validasi backend mencegah slot tumpang tindih pada dosen dan tanggal yang sama (HTTP 409).</p>
+          <form id="form-slot" action="/api/slots" method="POST" aria-labelledby="slot-heading" novalidate>
+            <div class="field">
+              <label for="slot-advisor">Dosen Pembimbing <span aria-hidden="true">*</span></label>
+              <select id="slot-advisor" name="advisor_id" required></select>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="slot-date">Tanggal <span aria-hidden="true">*</span></label>
+                <input type="date" id="slot-date" name="slot_date" required value="2026-12-30">
+              </div>
+              <div class="field">
+                <label for="slot-mode">Mode Pertemuan <span aria-hidden="true">*</span></label>
+                <select id="slot-mode" name="mode" required>
+                  <option value="Offline">Offline</option>
+                  <option value="Online">Online</option>
+                </select>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="slot-start">Jam Mulai <span aria-hidden="true">*</span></label>
+                <input type="time" id="slot-start" name="start_time" required value="09:00">
+              </div>
+              <div class="field">
+                <label for="slot-end">Jam Selesai <span aria-hidden="true">*</span></label>
+                <input type="time" id="slot-end" name="end_time" required value="09:45">
+              </div>
+            </div>
+            <div class="field">
+              <label for="slot-location">Lokasi / Tautan Meeting <span aria-hidden="true">*</span></label>
+              <input type="text" id="slot-location" name="location" maxlength="200" required placeholder="Ruang T-301 atau https://meet.google.com/...">
+            </div>
+            <button type="submit" id="btn-submit-slot" class="btn btn-primary btn-block">Simpan Slot Baru</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Kelola Slot Terdaftar</h2>
+          <p class="card-desc">Slot yang sedang <strong>Booked</strong> dilindungi agar tidak bisa dihapus paksa.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Dosen &amp; Waktu</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="advisor-slots-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt-20">
+        <h2>Antrean Review &amp; Feedback Dosen</h2>
+        <p class="card-desc">Klik <strong>Beri Feedback</strong> untuk menyetujui, meminta revisi, atau menyelesaikan bimbingan.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Mahasiswa</th>
+                <th>Judul &amp; Draf</th>
+                <th>Dosen &amp; Jadwal</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="advisor-appts-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Tim: Faiz Aditia Zain (101012330071) &middot; Zaky Habiburrohman (101012300005) &middot; Khaza Ilmifikra Rif'a Kadar (101012300292)</span>
+      <span>Named Volume: <code>advisory-schedule-data</code></span>
+    </div>
+  </footer>
+
+  <!-- Native Modal Dialog: Feedback & History -->
+  <dialog id="dialog-feedback" aria-labelledby="feedback-dialog-title">
+    <div class="dialog-body">
+      <div class="dialog-header">
+        <h1 id="feedback-dialog-title">Feedback &amp; Riwayat Bimbingan</h1>
+        <form method="dialog">
+          <button type="submit" value="cancel" class="btn btn-sm btn-ghost" aria-label="Tutup dialog">&times;</button>
+        </form>
+      </div>
+      <div id="feedback-summary" class="dialog-summary"></div>
+      <form id="form-feedback" method="POST" novalidate>
+        <input type="hidden" id="fb-appt-id" name="appointment_id">
+        <div class="field">
+          <label for="fb-status">Keputusan Status <span aria-hidden="true">*</span></label>
+          <select id="fb-status" name="status" required autofocus>
+            <option value="Approved">Approved (Setujui Jadwal)</option>
+            <option value="Revision Requested">Revision Requested (Minta Revisi)</option>
+            <option value="Completed">Completed (Selesai / Terminal)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fb-note">Catatan Revisi / Arahan Dosen</label>
+          <textarea id="fb-note" name="advisor_feedback" rows="3" maxlength="1000" placeholder="Wajib diisi saat memilih Revision Requested"></textarea>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" id="btn-cancel-fb" class="btn btn-ghost">Batal</button>
+          <button type="submit" id="btn-save-fb" class="btn btn-primary">Simpan Feedback</button>
+        </div>
+      </form>
+      <hr class="divider">
+      <h2 class="history-title">Riwayat Feedback</h2>
+      <ul id="feedback-history-list" class="history-list"></ul>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Dialog: Delete Confirmation -->
+  <dialog id="dialog-confirm" aria-labelledby="confirm-dialog-title">
+    <div class="dialog-body">
+      <h1 id="confirm-dialog-title">Konfirmasi Penghapusan</h1>
+      <p id="confirm-message" class="confirm-text"></p>
+      <form method="dialog" class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-ghost" autofocus>Batal</button>
+        <button type="submit" value="confirm" class="btn btn-danger">Ya, Hapus</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
