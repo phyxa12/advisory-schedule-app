@@ -13,8 +13,6 @@ Tugas Besar UAS — **Cloud Computing & Containerization** (Telkom University, D
 | **Zaky Habiburrohman** | `101012300005` | Backend Python REST API, SQLite WAL & Testing | `backend/app.py`, `backend/Dockerfile`, `backend/tests/test_app.py` |
 | **Khaza Ilmifikra Rif'a Kadar** | `101012300292` | Frontend UI (Vanilla JS) & Jenkins CI/CD | `frontend/`, `Jenkinsfile`, `jenkins/` |
 
-> Panduan langkah kolaborasi Git (agar ketiga anggota tampil terverifikasi di tab *Contributors* dan branch `main`) tersedia di [Panduan_Kolaborasi_GitHub.md](Panduan_Kolaborasi_GitHub.md).
-
 ---
 
 ## 2. Arsitektur Multi-Container
@@ -135,10 +133,4 @@ Menjalankan Jenkins lokal (`http://localhost:8081`):
 powershell -ExecutionPolicy Bypass -File .\jenkins\start_jenkins.ps1
 ngrok http 8081
 ```
-Panduan lengkap registrasi PAT, job Jenkins, dan Webhook tersedia di [Panduan_Kolaborasi_GitHub.md](Panduan_Kolaborasi_GitHub.md).
-
----
-
-## 8. Panduan Rekam Video Demo (6–8 Menit)
-
-Ikuti langkah rekaman urut dan skrip santai siap baca di [Panduan_Rekam_Video_6-8_Menit.md](Panduan_Rekam_Video_6-8_Menit.md).
+Integrasikan repository GitHub dengan Jenkins menggunakan *Fine-Grained Personal Access Token* (`Contents: Read-only`, ID credential `github-pat-readonly`), aktifkan **GitHub hook trigger for GITScm polling** beserta **Poll SCM** (`H/5 * * * *`), lalu arahkan *GitHub Webhook* (*Payload URL*: `https://<domain-ngrok>/github-webhook/`, *Content type*: `application/json`, *Just the push event*).
