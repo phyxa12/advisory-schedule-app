@@ -1,0 +1,51 @@
+name: advisory-schedule-app
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    expose:
+      - "5000"
+    environment:
+      DB_PATH: /data/advisory.db
+      APP_VERSION: "${APP_VERSION:-1.0.0}"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - advisory-schedule-data:/data
+    networks:
+      - app-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 8s
+
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    ports:
+      - "${HOST_PORT:-8080}:80"
+    depends_on:
+      - backend
+    networks:
+      - app-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 8s
+
+networks:
+  app-net:
+    name: app-net
+    driver: bridge
+
+volumes:
+  advisory-schedule-data:
+    name: advisory-schedule-data

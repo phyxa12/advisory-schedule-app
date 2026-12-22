@@ -1,0 +1,13 @@
+.env
+*.db
+*.db-wal
+*.db-shm
+.init.lock
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/results/*.json
+tests/results/*.log
+!tests/results/.gitkeep
+.DS_Store
+Thumbs.db
