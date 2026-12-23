@@ -1,7 +1,10 @@
 # Sistem Penjadwalan Bimbingan Tugas Akhir (Cloud-Native Advisory Hub)
 
-Tugas Besar UAS — **Cloud Computing & Containerization** (Telkom University, Dosen Pengampu: CSO).  
+Tugas Besar UAS — **Cloud Computing & Containerization** (Telkom University, Dosen Pengampu: CSO) — **Grup H**.  
 **Topik Studi Kasus:** Modifikasi **Topik 7 (Opsi A)** — *Penjadwalan Bimbingan Tugas Akhir Berbasis Slot Dosen dengan Validasi Anti-Double-Booking & Riwayat Feedback*.
+
+- **Repositori GitHub:** https://github.com/phyxa12/advisory-schedule-app
+- **Video Demo & Uji Keandalan (07:47):** https://drive.google.com/file/d/19kNd9rSgsijzw8aMVJSELgRYeu7VwMJZ/view?usp=drivesdk
 
 ---
 
